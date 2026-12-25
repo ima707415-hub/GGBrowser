@@ -92,6 +92,17 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (view == currentWebView()) addressBar.setText(url);
                 if (view == currentWebView()) addHistory(url);
+
+                // На главной странице Google скрываем встроенное поле поиска:
+                // поиск GG Браузера выполняется через адресную строку.
+                if (url != null && url.matches("https?://(www\\.)?google\\.[^/]+/?([?#].*)?")) {
+                    view.evaluateJavascript(
+                            "(function(){var s=document.createElement('style');" +
+                            "s.textContent='form[role=\\\"search\\\"]{display:none!important}';" +
+                            "document.head.appendChild(s);})();",
+                            null
+                    );
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient());
