@@ -9,6 +9,8 @@ import android.view.inputmethod.EditorInfo;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -28,6 +30,9 @@ public class MainActivity extends Activity {
     private final ArrayList<WebView> tabs = new ArrayList<>();
     private int currentTab = -1;
     private SharedPreferences prefs;
+    private LinearLayout topBar;
+    private LinearLayout controlsBar;
+    private int browserColor = Color.parseColor("#4568DC");
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +41,10 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("gg_browser", MODE_PRIVATE);
         addressBar = findViewById(R.id.address_bar);
         webContainer = findViewById(R.id.web_container);
+        topBar = findViewById(R.id.top_bar);
+        controlsBar = findViewById(R.id.controls_bar);
+        browserColor = Color.parseColor(prefs.getString("browser_color", "#4568DC"));
+        applyBrowserColor();
 
         findViewById(R.id.go_button).setOnClickListener(v -> navigateFromBar());
         addressBar.setOnEditorActionListener((v, actionId, event) -> {
@@ -152,7 +161,80 @@ public class MainActivity extends Activity {
         });
         menu.getMenu().add("Закладки").setOnMenuItemClickListener(item -> showSavedList("bookmarks", "Закладки"));
         menu.getMenu().add("История").setOnMenuItemClickListener(item -> showSavedList("history", "История"));
+        menu.getMenu().add("Настройки").setOnMenuItemClickListener(item -> showSettings());
         menu.show();
+    }
+
+
+    private void showSettings() {
+        String[] choices = {"Синий", "Фиолетовый", "Зелёный", "Красный", "Оранжевый", "Бирюзовый", "Розовый", "Свой цвет…"};
+        int[] colors = {
+                Color.parseColor("#4568DC"), Color.parseColor("#7B4DFF"),
+                Color.parseColor("#168B55"), Color.parseColor("#D94343"),
+                Color.parseColor("#E88722"), Color.parseColor("#008C95"),
+                Color.parseColor("#D64F91")
+        };
+        new AlertDialog.Builder(this).setTitle("Настройки · Цвет браузера")
+                .setItems(choices, (dialog, which) -> {
+                    if (which == choices.length - 1) showCustomColorDialog();
+                    else saveBrowserColor(colors[which]);
+                }).setNegativeButton("Закрыть", null).show();
+    }
+
+    private void showCustomColorDialog() {
+        EditText colorInput = new EditText(this);
+        colorInput.setSingleLine(true);
+        colorInput.setHint("#RRGGBB, например #3366CC");
+        colorInput.setText(String.format("#%06X", 0xFFFFFF & browserColor));
+        colorInput.setSelection(colorInput.getText().length());
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        LinearLayout box = new LinearLayout(this);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(colorInput, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        new AlertDialog.Builder(this).setTitle("Свой цвет")
+                .setMessage("Введи HEX-код цвета:")
+                .setView(box)
+                .setPositiveButton("Применить", (dialog, which) -> {
+                    String value = colorInput.getText().toString().trim();
+                    if (!value.matches("^#?[0-9a-fA-F]{6}$")) {
+                        Toast.makeText(this, "Нужен HEX-код из 6 символов, например #12ABEF", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    if (!value.startsWith("#")) value = "#" + value;
+                    try {
+                        saveBrowserColor(Color.parseColor(value));
+                    } catch (IllegalArgumentException ex) {
+                        Toast.makeText(this, "Некорректный цвет", Toast.LENGTH_SHORT).show();
+                    }
+                }).setNegativeButton("Отмена", null).show();
+    }
+
+    private void saveBrowserColor(int color) {
+        browserColor = color;
+        prefs.edit().putString("browser_color", String.format("#%06X", 0xFFFFFF & color)).apply();
+        applyBrowserColor();
+        Toast.makeText(this, "Цвет браузера сохранён", Toast.LENGTH_SHORT).show();
+    }
+
+    private void applyBrowserColor() {
+        if (topBar == null || controlsBar == null) return;
+        topBar.setBackgroundColor(browserColor);
+        controlsBar.setBackgroundColor(browserColor);
+        GradientDrawable addressBackground = new GradientDrawable();
+        addressBackground.setColor(Color.WHITE);
+        addressBackground.setCornerRadius(12 * getResources().getDisplayMetrics().density);
+        addressBar.setBackground(addressBackground);
+        addressBar.setTextColor(Color.BLACK);
+        addressBar.setHintTextColor(Color.DKGRAY);
+        getWindow().setStatusBarColor(darkenColor(browserColor));
+        getWindow().setNavigationBarColor(darkenColor(browserColor));
+        getWindow().getDecorView().setSystemUiVisibility(0);
+    }
+
+    private int darkenColor(int color) {
+        return Color.rgb((int)(Color.red(color) * 0.72),
+                (int)(Color.green(color) * 0.72), (int)(Color.blue(color) * 0.72));
     }
 
     private boolean showSavedList(String key, String title) {
