@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
         });
         menu.getMenu().add("Закладки").setOnMenuItemClickListener(item -> showSavedList("bookmarks", "Закладки"));
         menu.getMenu().add("История").setOnMenuItemClickListener(item -> showSavedList("history", "История"));
-        menu.getMenu().add("Настройки").setOnMenuItemClickListener(item -> showSettings());
+        menu.getMenu().add("Настройки").setOnMenuItemClickListener(item -> { showSettings(); return true; });
         menu.show();
     }
 
